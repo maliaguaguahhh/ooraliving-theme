@@ -58,8 +58,61 @@
   endif
 
   assign class = section.settings.font_size_heading
+
+  # Popup content: the active holiday look (metaobject holiday_look) overrides these
+  # section settings when it has a popup heading. Its ends_at drives the countdown.
+  # Images stay the section's own unless the look sets its own popup image.
+  assign popup_heading = section.settings.heading
+  assign popup_body = section.settings.body
+  assign popup_disclaimer = section.settings.disclaimer
+  assign popup_subheading = section.settings.subheading
+  assign popup_button_label = section.settings.promo_button_label
+  assign popup_button_link = section.settings.promo_button_link
+  assign popup_image = section.settings.image
+  assign popup_image_paid = section.settings.image_paid_shipping
+  assign popup_video = section.settings.video
+  assign time_mode = section.settings.timer_mode
+
+  capture look_handle
+    render 'holiday-look-active'
+  endcapture
+  assign look_handle = look_handle | strip
+  assign look = metaobjects.holiday_look[look_handle]
+  if look and look.popup_heading.value != blank
+    assign popup_heading = look.popup_heading.value | escape | prepend: '<p>' | append: '</p>'
+    assign popup_body = ''
+    assign body_lines = look.popup_body.value | newline_to_br | split: '<br />'
+    for line in body_lines
+      assign line_text = line | strip | escape
+      if line_text != blank
+        assign popup_body = popup_body | append: '<p>' | append: line_text | append: '</p>'
+      endif
+    endfor
+    assign popup_disclaimer = look.popup_disclaimer.value | escape
+    if popup_disclaimer != blank
+      assign popup_disclaimer = popup_disclaimer | prepend: '<p>' | append: '</p>'
+    endif
+    assign popup_subheading = blank
+    assign popup_button_label = look.popup_button_label.value | default: section.settings.promo_button_label
+    assign popup_button_link = look.popup_button_link.value | default: section.settings.promo_button_link
+    if look.popup_image.value != blank
+      assign popup_image = look.popup_image.value.preview_image
+      assign popup_image_paid = look.popup_image_paid_shipping.value.preview_image
+      assign popup_video = blank
+    endif
+    assign time_mode = 'fixed'
+    assign timestamp = look.ends_at.value | date: '%s000'
+  endif
+
+  # A fixed countdown that has run out hides the popup instead of showing 00:00:00.
+  if time_mode == 'fixed'
+    assign now_ms = 'now' | date: '%s' | times: 1000
+    assign ends_ms = timestamp | plus: 0
+    if ends_ms <= now_ms
+      assign show = false
+    endif
+  endif
 %}
-<!-- debug: fixed_time="{{ fixed_time }}" timestamp="{{ timestamp }}" -->
 <xo-popup-countdown
   xo-observed='{{ observed }}'
   xo-show='{{ show }}'
@@ -68,7 +121,7 @@
   xo-scroll='{{ section.settings.show_scroll_depth }}'
   xo-frequency='{{ section.settings.often_show }}'
   xo-timestamp='{{ timestamp }}'
-  xo-time-mode='{{ section.settings.timer_mode }}'
+  xo-time-mode='{{ time_mode }}'
 >
   <xo-modal
     xo-name='xo-popup-{{ section.id }}'
@@ -85,29 +138,29 @@
       '
     >
       <div class='xo-popup-countdown-promo__container{% if settings.enable_border_radius %} xo-popup-countdown-promo__container--radius{% endif %} color-{{ section.settings.color_scheme }}'>
-        {% if section.settings.image != blank or section.settings.video != blank %}
+        {% if popup_image != blank or popup_video != blank %}
           <div class='xo-popup-countdown-promo__media'>
-            {% if section.settings.video != blank %}
-              {{ section.settings.video | video_tag: image_size: '1100x', autoplay: true, loop: true, controls: false, muted: true }}
-            {% elsif section.settings.image != blank %}
+            {% if popup_video != blank %}
+              {{ popup_video | video_tag: image_size: '1100x', autoplay: true, loop: true, controls: false, muted: true }}
+            {% elsif popup_image != blank %}
               {%- comment -%}
                 An image with a free shipping claim gets a second version for everyone else:
                 paid-shipping countries get it from the server, visitors outside the shipping
                 countries get it swapped in by shipping-region.js.
               {%- endcomment -%}
               {%- capture free_shipping -%}{% render 'country-free-shipping' %}{%- endcapture -%}
-              {% if section.settings.image_paid_shipping == blank %}
-                {% render 'image', image: section.settings.image, class: 'xo-popup-countdown-promo__image' %}
+              {% if popup_image_paid == blank %}
+                {% render 'image', image: popup_image, class: 'xo-popup-countdown-promo__image' %}
               {% elsif free_shipping contains 'true' %}
                 <div class="oora-popup-image" data-oora-local-copy data-countries="{{ localization.available_countries | map: 'iso_code' | join: ',' }}">
-                  {%- render 'image', image: section.settings.image, class: 'xo-popup-countdown-promo__image' -%}
+                  {%- render 'image', image: popup_image, class: 'xo-popup-countdown-promo__image' -%}
                 </div>
                 <div class="oora-popup-image" data-oora-global-copy hidden>
-                  {%- render 'image', image: section.settings.image_paid_shipping, class: 'xo-popup-countdown-promo__image' -%}
+                  {%- render 'image', image: popup_image_paid, class: 'xo-popup-countdown-promo__image' -%}
                 </div>
                 <script src="{{ 'shipping-region.js' | asset_url }}" defer="defer"></script>
               {% else %}
-                {% render 'image', image: section.settings.image_paid_shipping, class: 'xo-popup-countdown-promo__image' %}
+                {% render 'image', image: popup_image_paid, class: 'xo-popup-countdown-promo__image' %}
               {% endif %}
             {% endif %}
             {% assign overlay_opacity = section.settings.overlay_opacity | divided_by: 100.00 %}
@@ -116,19 +169,19 @@
         {% endif %}
         <div class='xo-popup-countdown-promo__content-container'>
           <div class='xo-popup-countdown-promo__content'>
-            {% if section.settings.subheading %}
+            {% if popup_subheading != blank %}
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade>
-                <div class='xo-popup-countdown-promo__subheading'>{% render 'country-shipping-copy', text: section.settings.subheading %}</div>
+                <div class='xo-popup-countdown-promo__subheading'>{% render 'country-shipping-copy', text: popup_subheading %}</div>
               </xo-animate>
             {% endif %}
-            {% if section.settings.heading != blank %}
+            {% if popup_heading != blank %}
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade>
-                <h2 class='xo-popup-countdown-promo__heading {{ class }}'>{% render 'country-shipping-copy', text: section.settings.heading %}</h2>
+                <h2 class='xo-popup-countdown-promo__heading {{ class }}'>{% render 'country-shipping-copy', text: popup_heading %}</h2>
               </xo-animate>
             {% endif %}
-            {% if section.settings.body != blank %}
+            {% if popup_body != blank %}
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade>
-                <div class='xo-popup-countdown-promo__body'>{% render 'country-shipping-copy', text: section.settings.body %}</div>
+                <div class='xo-popup-countdown-promo__body'>{% render 'country-shipping-copy', text: popup_body %}</div>
               </xo-animate>
             {% endif %}
             <xo-animate xo-cascade>
@@ -158,7 +211,7 @@
             </xo-animate>
             <div class='xo-popup-countdown-promo__button' style='--buttons-border-width: 1px;'>
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade style='width: 100%;'>
-                {% render 'button', text: section.settings.promo_button_label, size: 'md', style: 'primary', link: section.settings.promo_button_link, block: true %}
+                {% render 'button', text: popup_button_label, size: 'md', style: 'primary', link: popup_button_link, block: true %}
               </xo-animate>
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade style='width: 100%;'>
                 <xo-modal-trigger style='width: 100%;'>
@@ -173,9 +226,9 @@
                 </xo-modal-trigger>
               </xo-animate>
             </div>
-            {% if section.settings.disclaimer != blank %}
+            {% if popup_disclaimer != blank %}
               <xo-animate xo-type='fade-up' xo-delay='300' xo-cascade style='width: 100%;'>
-                <div class='xo-popup-countdown-promo__disclaimer'>{% render 'country-shipping-copy', text: section.settings.disclaimer %}</div>
+                <div class='xo-popup-countdown-promo__disclaimer'>{% render 'country-shipping-copy', text: popup_disclaimer %}</div>
               </xo-animate>
             {% endif %}
           </div>

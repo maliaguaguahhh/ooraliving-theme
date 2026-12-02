@@ -1,5 +1,29 @@
 {% liquid
   assign text = block.settings.text
+  # [percent] in the text becomes TapNest's live discount (snippets/tapnest-sale-percent).
+  # With no discount, any <strong>...</strong> that holds [percent] is left out.
+  if text contains '[percent]'
+    capture sale_percent
+      render 'tapnest-sale-percent'
+    endcapture
+    assign sale_percent = sale_percent | strip
+    if sale_percent != blank
+      assign text = text | replace: '[percent]', sale_percent
+    else
+      assign text_parts = text | split: '<strong>'
+      assign rebuilt = text_parts.first
+      for part in text_parts offset: 1
+        if part contains '[percent]' and part contains '</strong>'
+          assign strong_part = part | split: '</strong>' | first
+          assign rest = part | remove_first: strong_part | remove_first: '</strong>'
+          assign rebuilt = rebuilt | append: rest
+        else
+          assign rebuilt = rebuilt | append: '<strong>' | append: part
+        endif
+      endfor
+      assign text = rebuilt | replace: '[percent]', ''
+    endif
+  endif
   assign alignment = block.settings.alignment
   assign padding_top_dt = block.settings.padding_top_dt | divided_by: 10.0
   assign padding_bottom_dt = block.settings.padding_bottom_dt | divided_by: 10.0

@@ -1,15 +1,21 @@
+{%- liquid
+  assign announcement_text = block.settings.text
+  if block.settings.holiday_slot
+    assign announcement_text = holiday_announcement
+  endif
+-%}
 <div
   class='xo-announcement-text__item'
   role='region'
   aria-label='{{ 'sections.header.announcement' | t }}'
   {{ block.shopify_attributes }}
 >
-  {%- if block.settings.text != blank -%}
+  {%- if announcement_text != blank -%}
     {%- if block.settings.link != blank -%}
       <a href='{{ block.settings.link }}' class='xo-announcement-text__link link focus-inset'>
     {%- endif -%}
     <div class='xo-announcement-text__message'>
-      {% render 'country-shipping-copy', text: block.settings.text %}
+      {% render 'country-shipping-copy', text: announcement_text %}
     </div>
     {%- if block.settings.link != blank -%}
       </a>

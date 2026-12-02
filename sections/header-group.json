@@ -18,7 +18,8 @@
           "type": "announcement",
           "settings": {
             "text": "<p>Black Friday: 25% Off TapNest</p>",
-            "link": "shopify://products/tapnest"
+            "link": "shopify://products/tapnest",
+            "holiday_slot": true
           }
         },
         "announcement_free_shipping": {

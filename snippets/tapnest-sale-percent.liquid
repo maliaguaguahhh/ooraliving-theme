@@ -1,0 +1,12 @@
+{%- comment -%}
+  Prints TapNest's live discount as a whole number (e.g. 25), worked out the same way as the
+  price badge: (compare-at price - price) / compare-at price, rounded to the nearest 5.
+  Prints nothing when TapNest has no compare-at price above its price.
+{%- endcomment -%}
+{%- liquid
+  assign tapnest_variant = all_products['tapnest'].selected_or_first_available_variant
+  if tapnest_variant.compare_at_price > tapnest_variant.price
+    assign percent = tapnest_variant.compare_at_price | minus: tapnest_variant.price | times: 100.0 | divided_by: tapnest_variant.compare_at_price | divided_by: 5.0 | round | times: 5
+    echo percent
+  endif
+-%}

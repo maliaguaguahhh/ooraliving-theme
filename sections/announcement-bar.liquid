@@ -13,6 +13,18 @@
   assign marquee_speed = section.settings.marquee_speed
   assign marquee_rtl = section.settings.marquee_rtl
   assign marquee_stop = section.settings.marquee_stop
+
+  # Holiday look slot: an announcement block with "holiday_slot" on shows the active
+  # holiday look's announcement_text, and hides when no look (or no text) is active.
+  capture look_handle
+    render 'holiday-look-active'
+  endcapture
+  assign look_handle = look_handle | strip
+  assign holiday_announcement = blank
+  assign look = metaobjects.holiday_look[look_handle]
+  if look and look.announcement_text.value != blank
+    assign holiday_announcement = look.announcement_text.value | escape | prepend: '<p>' | append: '</p>'
+  endif
 %}
 
 {% if carousel_style == 'vertical' %}
@@ -50,8 +62,9 @@
                   {% for block in section.blocks %}
                     {% case block.type %}
                       {% when 'announcement' %}
+                        {% if block.settings.holiday_slot and holiday_announcement == blank %}{% continue %}{% endif %}
                         <xo-carousel-slide>
-                          {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style %}
+                          {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style, holiday_announcement: holiday_announcement %}
                         </xo-carousel-slide>
                     {% endcase %}
                   {% endfor %}
@@ -99,7 +112,8 @@
           {% for block in section.blocks %}
             {% case block.type %}
               {% when 'announcement' %}
-                {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style %}
+                {% if block.settings.holiday_slot and holiday_announcement == blank %}{% continue %}{% endif %}
+                {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style, holiday_announcement: holiday_announcement %}
             {% endcase %}
           {% endfor %}
         </xo-marquee>
@@ -108,7 +122,8 @@
           {% for block in section.blocks %}
             {% case block.type %}
               {% when 'announcement' %}
-                {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style %}
+                {% if block.settings.holiday_slot and holiday_announcement == blank %}{% continue %}{% endif %}
+                {% render 'announcement-text', block: block, announcement_bar_style: announcement_bar_style, holiday_announcement: holiday_announcement %}
               {% when 'button' %}
                 <div class='xo-announcement-bar__item'>
                   {% render 'button',
@@ -319,6 +334,13 @@
           "id": "text",
           "label": "t:sections.announcement_bar.blocks.announcement.settings.text.label",
           "default": "<p>Announce something here</p>"
+        },
+        {
+          "type": "checkbox",
+          "id": "holiday_slot",
+          "label": "Holiday look slot / 节日装扮位",
+          "info": "Shows the active holiday look's announcement text instead of the text above, and hides when no look is on. 显示当前节日装扮的公告文字，没有装扮时隐藏。",
+          "default": false
         },
         {
           "type": "url",
